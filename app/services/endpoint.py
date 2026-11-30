@@ -1,0 +1,71 @@
+import logging
+import secrets
+from app.models.account import Account
+from app.models.endpoint import Endpoint
+from app.repositories.endpoint import EndpointRepository
+from app.schemas.endpoint import EndpointCreate, EndpointUpdate
+from app.core.exceptions import FieldNotFoundException
+
+logger = logging.getLogger(__name__)
+
+
+class EndpointService:
+    def __init__(self, repo: EndpointRepository) -> None:
+        self.repo = repo
+
+    async def create_endpoint_service(
+        self, data: EndpointCreate, account: Account
+    ) -> dict:
+        raw_secret = f"sec_{secrets.token_hex(32)}"
+
+        to_create = Endpoint(
+            account_id=account.id,
+            url=str(data.url),
+            subscribed_events=data.subscribed_events,
+            secret_key=raw_secret,
+        )
+        new_endpoint = await self.repo.create_endpoint(to_create)
+        logger.info("Endpoint created for account_id=%s", account.id)
+
+        return {
+            "id": new_endpoint.id,
+            "url": new_endpoint.url,
+            "subscribed_events": new_endpoint.subscribed_events,
+            "secret_key": raw_secret,
+        }
+
+    async def get_endpoints_service(self, account: Account) -> list[Endpoint]:
+        return await self.repo.get_all_by_account(account.id)
+
+    async def get_endpoint_service(
+        self, endpoint_id: int, account: Account
+    ) -> Endpoint:
+        endpoint = await self.repo.get_by_id_and_account(endpoint_id, account.id)
+        if not endpoint:
+            raise FieldNotFoundException("endpoint", str(endpoint_id))
+        return endpoint
+
+    async def update_endpoint_service(
+        self, endpoint_id: int, data: EndpointUpdate, account: Account
+    ) -> Endpoint:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+
+        to_update = data.model_dump(exclude_unset=True)
+        for key, val in to_update.items():
+            if key == "url" and val:
+                val = str(val)
+            setattr(endpoint, key, val)
+
+        return await self.repo.update_endpoint(endpoint)
+
+    async def delete_endpoint_service(self, endpoint_id: int, account: Account) -> None:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+        await self.repo.delete_endpoint(endpoint)
+        logger.info("Endpoint %s deleted for account_id=%s", endpoint_id, account.id)
+
+    async def rotate_secret_service(self, endpoint_id: int, account: Account) -> dict:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+        new_secret = f"sec_{secrets.token_hex(32)}"
+        endpoint.secret_key = new_secret
+        await self.repo.update_endpoint(endpoint)
+        return {"secret_key": new_secret}
