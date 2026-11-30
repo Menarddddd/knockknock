@@ -16,10 +16,10 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(sa.String(100), nullable=False)
     email: Mapped[str] = mapped_column(sa.String(255), nullable=False, unique=True)
-
     api_key_hash: Mapped[str] = mapped_column(
         sa.String(255), nullable=False, unique=True
     )
+
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )

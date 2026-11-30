@@ -8,5 +8,5 @@ dependencies = [
     "aiosqlite>=0.22.1",
     "fastapi[standard]>=0.165.0",
     "pyjwt>=2.15.1",
-    "sqlalchemy>=2.1.9",
+    "sqlalchemy[asyncio]>=2.1.9",
 ]

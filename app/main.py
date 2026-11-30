@@ -1,6 +1,10 @@
+import app.core.logging
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.core.database import engine, Base
+from app.api.v1 import api_router
+from app import models  # loads models in memory
+from app.core.exceptions import register_exception_handlers
 
 
 @asynccontextmanager
@@ -11,11 +15,13 @@ async def lifespan(app: FastAPI):
     await engine.dispose()
 
 
-async def create_app() -> FastAPI:
+def create_app() -> FastAPI:
     app = FastAPI(
         title="knockknock",
         lifespan=lifespan,
     )
+    app.include_router(api_router)
+    register_exception_handlers(app)
     return app
 
 

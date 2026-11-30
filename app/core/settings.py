@@ -9,8 +9,7 @@ class Settings(BaseSettings):
     )
 
     DATABASE_URL: SecretStr
-    ACCESS_TOKEN_SECURITY_KEY: SecretStr
-    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    SECURITY_KEY: SecretStr
     ALGORITHM: str
 
 
