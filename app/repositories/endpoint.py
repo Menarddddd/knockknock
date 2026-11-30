@@ -21,6 +21,11 @@ class EndpointRepository:
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_by_id(self, endpoint_id: int) -> Endpoint | None:
+        stmt = select(Endpoint).where(Endpoint.id == endpoint_id)
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def create_endpoint(self, endpoint: Endpoint) -> Endpoint:
         self.db.add(endpoint)
         await self.db.commit()

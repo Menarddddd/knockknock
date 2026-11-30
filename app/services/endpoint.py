@@ -56,7 +56,9 @@ class EndpointService:
                 val = str(val)
             setattr(endpoint, key, val)
 
-        return await self.repo.update_endpoint(endpoint)
+        updated_endpoint = await self.repo.update_endpoint(endpoint)
+        logger.info("Updated endpoint for endpoint_id=%s", endpoint.id)
+        return updated_endpoint
 
     async def delete_endpoint_service(self, endpoint_id: int, account: Account) -> None:
         endpoint = await self.get_endpoint_service(endpoint_id, account)
@@ -68,4 +70,5 @@ class EndpointService:
         new_secret = f"sec_{secrets.token_hex(32)}"
         endpoint.secret_key = new_secret
         await self.repo.update_endpoint(endpoint)
-        return {"secret_key": new_secret}
+        logger.info("Endpoint secret key rotated for endpoint_id=%s", endpoint.id)
+        return {"id": endpoint.id, "secret_key": new_secret}

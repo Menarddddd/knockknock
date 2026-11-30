@@ -8,6 +8,7 @@ from app.repositories.delivery import DeliveryRepository
 from app.repositories.endpoint import EndpointRepository
 from app.repositories.event import EventRepository
 from app.services.account import AccountService
+from app.services.delivery import DeliveryService
 from app.services.endpoint import EndpointService
 from app.services.event import EventService
 
@@ -29,7 +30,5 @@ def get_event_service(db: Annotated[AsyncSession, Depends(get_db)]):
     return EventService(event_repo, endpoint_repo, delivery_repo)
 
 
-# def get_delivery_service(db: Annotated[AsyncSession, Depends(get_db)]):
-#     event_repo = EventRepository(db)
-#     endpoint_repo = EndpointRepository(db)
-#     return EventService(event_repo, endpoint_repo, db)
+def get_delivery_service(db: Annotated[AsyncSession, Depends(get_db)]):
+    return DeliveryService(DeliveryRepository(db))

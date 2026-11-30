@@ -16,6 +16,11 @@ class EndpointCreateResponse(EndpointBase):
     secret_key: str
 
 
+class EndpointSecretResponse(BaseModel):
+    id: int
+    secret_key: str
+
+
 class EndpointResponse(EndpointBase):
     id: int
     is_active: bool

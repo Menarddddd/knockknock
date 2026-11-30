@@ -7,6 +7,7 @@ from app.schemas.endpoint import (
     EndpointCreate,
     EndpointCreateResponse,
     EndpointResponse,
+    EndpointSecretResponse,
     EndpointUpdate,
 )
 from app.services.endpoint import EndpointService
@@ -70,7 +71,7 @@ async def delete_endpoint(
 
 @router.post(
     "/{endpoint_id}",
-    response_model=EndpointResponse,
+    response_model=EndpointSecretResponse,
     status_code=status.HTTP_200_OK,
 )
 async def rotate_secret(
@@ -78,4 +79,4 @@ async def rotate_secret(
     account: Annotated[Account, Depends(get_current_account)],
     service: Annotated[EndpointService, Depends(get_endpoint_service)],
 ):
-    await service.rotate_secret_service(endpoint_id, account)
+    return await service.rotate_secret_service(endpoint_id, account)

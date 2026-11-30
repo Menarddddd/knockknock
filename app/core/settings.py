@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     )
 
     DATABASE_URL: SecretStr
+    REDIS_URL: str
     SECURITY_KEY: SecretStr
     ALGORITHM: str
 

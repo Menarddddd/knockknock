@@ -7,6 +7,11 @@ class EventRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
+    async def get_by_id(self, event_id: int) -> Event | None:
+        stmt = select(Event).where(Event.id == event_id)
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def create_event(self, event: Event) -> Event:
         self.db.add(event)
         await self.db.flush()

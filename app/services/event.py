@@ -1,8 +1,8 @@
 import logging
+from app.tasks.tasks import process_webhook_delivery
 from app.models.account import Account
 from app.models.event import Event
 from app.models.delivery import Delivery, DeliveryStatus
-from app.models.endpoint import Endpoint
 from app.repositories.delivery import DeliveryRepository
 from app.repositories.event import EventRepository
 from app.repositories.endpoint import EndpointRepository
@@ -31,7 +31,6 @@ class EventService:
         endpoints = await self.endpoint_repo.get_all_by_account(account.id)
 
         deliveries_to_create = []
-
         for endpoint in endpoints:
             if not endpoint.is_active:
                 continue
@@ -46,13 +45,12 @@ class EventService:
                 )
                 deliveries_to_create.append(delivery)
 
-                # NOTE: THIS IS WHERE CELERY WILL GO LATER
-                # process_webhook_delivery.delay(delivery.id)
-
         if deliveries_to_create:
             await self.delivery_repo.create_many(deliveries_to_create)
+            await self.delivery_repo.commit()
 
-        await self.delivery_repo.commit()
+            for delivery in deliveries_to_create:
+                process_webhook_delivery.delay(delivery.id)  # type: ignore
 
         noun = "deliveries" if len(deliveries_to_create) > 1 else "delivery"
 
