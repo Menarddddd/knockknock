@@ -1,6 +1,9 @@
+import logging
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from app.core.settings import settings
+
+logger = logging.getLogger(__name__)
 
 engine = create_async_engine(
     settings.DATABASE_URL.get_secret_value(),
@@ -20,4 +23,9 @@ class Base(DeclarativeBase):
 
 async def get_db():
     async with AsyncSessionLocal() as db:
-        yield db
+        try:
+            yield db
+        except Exception as e:
+            await db.rollback()
+            logger.error("Database session rollback due to error: %s", e)
+            raise
