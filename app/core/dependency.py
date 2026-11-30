@@ -13,22 +13,24 @@ from app.services.endpoint import EndpointService
 from app.services.event import EventService
 
 
-def get_account_service(db: Annotated[AsyncSession, Depends(get_db)]):
+def get_account_service(db: Annotated[AsyncSession, Depends(get_db)]) -> AccountService:
     repo = AccountRepository(db)
     return AccountService(repo)
 
 
-def get_endpoint_service(db: Annotated[AsyncSession, Depends(get_db)]):
+def get_endpoint_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> EndpointService:
     repo = EndpointRepository(db)
     return EndpointService(repo)
 
 
-def get_event_service(db: Annotated[AsyncSession, Depends(get_db)]):
+def get_event_service(db: Annotated[AsyncSession, Depends(get_db)]) -> EventService:
     event_repo = EventRepository(db)
     endpoint_repo = EndpointRepository(db)
     delivery_repo = DeliveryRepository(db)
     return EventService(event_repo, endpoint_repo, delivery_repo)
 
 
-def get_delivery_service(db: Annotated[AsyncSession, Depends(get_db)]):
-    return DeliveryService(DeliveryRepository(db))
+def get_delivery_service(db: AsyncSession = Depends(get_db)) -> DeliveryService:
+    return DeliveryService(DeliveryRepository(db), EventRepository(db))

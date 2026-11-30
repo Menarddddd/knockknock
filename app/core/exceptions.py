@@ -48,3 +48,11 @@ class BadRequestException(AppException):
 
 class ForbiddenException(AppException):
     status_code = status.HTTP_403_FORBIDDEN
+
+
+class ConflictException(AppException):
+    status_code = status.HTTP_409_CONFLICT
+
+
+class NotFoundException(AppException):
+    status_code = status.HTTP_404_NOT_FOUND
