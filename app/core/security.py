@@ -44,6 +44,6 @@ def hash_api_key(raw_key: str) -> str:
 
 
 def generate_api_key() -> tuple[str, str]:
-    raw_key = f"wh_test_{secrets.token_urlsafe(32)}"
+    raw_key = f"wh_live_{secrets.token_urlsafe(32)}"
     hashed_key = hash_api_key(raw_key)
     return raw_key, hashed_key

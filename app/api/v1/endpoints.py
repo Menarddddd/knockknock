@@ -9,6 +9,8 @@ from app.schemas.endpoint import (
     EndpointResponse,
     EndpointSecretResponse,
     EndpointUpdate,
+    SubscriptionsAdd,
+    SubscriptionsReplace,
 )
 from app.services.endpoint import EndpointService
 
@@ -80,3 +82,47 @@ async def rotate_secret(
     service: Annotated[EndpointService, Depends(get_endpoint_service)],
 ):
     return await service.rotate_secret_service(endpoint_id, account)
+
+
+@router.post(
+    "/{endpoint_id}/subscriptions",
+    response_model=EndpointResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def add_subscriptions(
+    endpoint_id: int,
+    data: SubscriptionsAdd,
+    account: Annotated[Account, Depends(get_current_account)],
+    service: Annotated[EndpointService, Depends(get_endpoint_service)],
+):
+    return await service.add_subscriptions_service(endpoint_id, data.events, account)
+
+
+@router.put(
+    "/{endpoint_id}/subscriptions",
+    response_model=EndpointResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def replace_subscriptions(
+    endpoint_id: int,
+    data: SubscriptionsReplace,
+    account: Annotated[Account, Depends(get_current_account)],
+    service: Annotated[EndpointService, Depends(get_endpoint_service)],
+):
+    return await service.replace_subscriptions_service(
+        endpoint_id, data.events, account
+    )
+
+
+@router.delete(
+    "/{endpoint_id}/subscriptions/{event_type}",
+    response_model=EndpointResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def remove_subscription(
+    endpoint_id: int,
+    event_type: str,
+    account: Annotated[Account, Depends(get_current_account)],
+    service: Annotated[EndpointService, Depends(get_endpoint_service)],
+):
+    return await service.remove_subscription_service(endpoint_id, event_type, account)

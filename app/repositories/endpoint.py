@@ -62,3 +62,34 @@ class EndpointRepository:
     async def delete_endpoint(self, endpoint: Endpoint) -> None:
         await self.db.delete(endpoint)
         await self.db.commit()
+
+    async def replace_subscriptions(
+        self, endpoint: Endpoint, events: list[str]
+    ) -> Endpoint:
+        # Reassign a NEW list. In-place .append() on a JSON column is not
+        # picked up by SQLAlchemy unless the column uses MutableList.
+        endpoint.subscribed_events = list(events)
+        await self.db.commit()
+        await self.db.refresh(endpoint)
+        return endpoint
+
+    async def add_subscriptions(
+        self, endpoint: Endpoint, events: list[str]
+    ) -> Endpoint:
+        current = list(endpoint.subscribed_events or [])
+        for name in events:
+            if name not in current:
+                current.append(name)
+        endpoint.subscribed_events = current
+        await self.db.commit()
+        await self.db.refresh(endpoint)
+        return endpoint
+
+    async def remove_subscription(
+        self, endpoint: Endpoint, event_type: str
+    ) -> Endpoint:
+        current = [e for e in (endpoint.subscribed_events or []) if e != event_type]
+        endpoint.subscribed_events = current
+        await self.db.commit()
+        await self.db.refresh(endpoint)
+        return endpoint

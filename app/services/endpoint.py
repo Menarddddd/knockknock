@@ -101,3 +101,35 @@ class EndpointService:
         await self.repo.update_endpoint(endpoint)
         logger.info("Endpoint secret key rotated for endpoint_id=%s", endpoint.id)
         return {"id": endpoint.id, "secret_key": new_secret}
+
+    async def add_subscriptions_service(
+        self, endpoint_id: int, events: list[str], account: Account
+    ) -> Endpoint:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+        updated = await self.repo.add_subscriptions(endpoint, events)
+        logger.info(
+            "Added subscriptions to endpoint_id=%s (n=%s)", endpoint_id, len(events)
+        )
+        return updated
+
+    async def remove_subscription_service(
+        self, endpoint_id: int, event_type: str, account: Account
+    ) -> Endpoint:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+        updated = await self.repo.remove_subscription(endpoint, event_type)
+        logger.info(
+            "Removed subscription %r from endpoint_id=%s", event_type, endpoint_id
+        )
+        return updated
+
+    async def replace_subscriptions_service(
+        self, endpoint_id: int, events: list[str], account: Account
+    ) -> Endpoint:
+        endpoint = await self.get_endpoint_service(endpoint_id, account)
+        updated = await self.repo.replace_subscriptions(endpoint, events)
+        logger.info(
+            "Replaced subscriptions for endpoint_id=%s (n=%s)",
+            endpoint_id,
+            len(events),
+        )
+        return updated
