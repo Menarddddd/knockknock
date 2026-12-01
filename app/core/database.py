@@ -5,10 +5,7 @@ from app.core.settings import settings
 
 logger = logging.getLogger(__name__)
 
-engine = create_async_engine(
-    settings.DATABASE_URL.get_secret_value(),
-    echo=True,
-)
+engine = create_async_engine(settings.DATABASE_URL.get_secret_value())
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,

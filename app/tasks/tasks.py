@@ -57,7 +57,12 @@ async def _process_delivery(delivery_id: int):
         if not endpoint or not event:
             raise Exception("Endpoint or event missing")
         if not endpoint.is_active:
-            logger.info(f"Endpoint {endpoint.id} is inactive, skipping")
+            delivery.status = DeliveryStatus.FAILED
+            delivery.error_message = "Endpoint deactivated before delivery"
+            await delivery_repo.update_delivery(delivery)
+            logger.info(
+                f"Endpoint {endpoint.id} is inactive, marking delivery {delivery_id} failed"
+            )
             return
 
         timestamp = str(int(time.time()))
