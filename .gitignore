@@ -1,13 +1,25 @@
-# Python-generated files
+.venv/
 __pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-logs/
-
-# Virtual environments
-.venv
+*.py[cod]
+*.egg-info/
+.git/
+.gitignore
 .env
+.env.*
+!.env.example
+logs/
 *.db
+*.sqlite3
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+tests/
+scripts/
+*.md
+docker-compose.yml
+Dockerfile
+.dockerignore
