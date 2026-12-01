@@ -4,7 +4,7 @@ from app.models.account import Account
 from app.models.endpoint import Endpoint
 from app.repositories.endpoint import EndpointRepository
 from app.schemas.endpoint import EndpointCreate, EndpointUpdate
-from app.core.exceptions import FieldNotFoundException
+from app.core.exceptions import ConflictException, FieldNotFoundException
 
 logger = logging.getLogger(__name__)
 
@@ -16,11 +16,20 @@ class EndpointService:
     async def create_endpoint_service(
         self, data: EndpointCreate, account: Account
     ) -> dict:
+        url_str = str(data.url)
+
+        existing = await self.repo.get_active_by_url(url_str, account.id)
+        if existing:
+            raise ConflictException(
+                f"An active endpoint with this URL already exists (id={existing.id}). "
+                f"Update its subscribed_events instead of creating a duplicate."
+            )
+
         raw_secret = f"sec_{secrets.token_hex(32)}"
 
         to_create = Endpoint(
             account_id=account.id,
-            url=str(data.url),
+            url=url_str,
             subscribed_events=data.subscribed_events,
             secret_key=raw_secret,
         )
@@ -51,8 +60,28 @@ class EndpointService:
         endpoint = await self.get_endpoint_service(endpoint_id, account)
 
         to_update = data.model_dump(exclude_unset=True)
+
+        # Compute the URL and active state the endpoint will have AFTER this
+        # patch, so we catch both "changed URL to one already in use" and
+        # "reactivated a deactivated endpoint whose URL is already taken".
+        target_url = endpoint.url
+        if "url" in to_update and to_update["url"] is not None:
+            target_url = str(to_update["url"])
+
+        target_is_active = to_update.get("is_active", endpoint.is_active)
+
+        if target_is_active:
+            clash = await self.repo.get_active_by_url_excluding(
+                target_url, account.id, endpoint_id
+            )
+            if clash:
+                raise ConflictException(
+                    f"Another active endpoint already uses this URL "
+                    f"(id={clash.id}). Deactivate or update that one first."
+                )
+
         for key, val in to_update.items():
-            if key == "url" and val:
+            if key == "url" and val is not None:
                 val = str(val)
             setattr(endpoint, key, val)
 

@@ -1,11 +1,33 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.endpoint import Endpoint
 
 
 class EndpointRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def get_active_by_url(self, url: str, account_id: int) -> Endpoint | None:
+        stmt = select(Endpoint).where(
+            Endpoint.url == url,
+            Endpoint.account_id == account_id,
+            Endpoint.is_active.is_(True),
+        )
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def get_active_by_url_excluding(
+        self, url: str, account_id: int, exclude_id: int
+    ) -> Endpoint | None:
+        stmt = select(Endpoint).where(
+            Endpoint.url == url,
+            Endpoint.account_id == account_id,
+            Endpoint.is_active.is_(True),
+            Endpoint.id != exclude_id,
+        )
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
 
     async def get_all_by_account(self, account_id: int) -> list[Endpoint]:
         stmt = select(Endpoint).where(Endpoint.account_id == account_id)
