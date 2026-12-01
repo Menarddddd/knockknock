@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: SecretStr
     REDIS_URL: str
+    ALLOW_LOCAL_ENDPOINTS: bool = False
 
 
 settings = Settings()  # type: ignore

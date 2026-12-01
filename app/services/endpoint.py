@@ -1,10 +1,16 @@
 import logging
 import secrets
+from app.core.settings import settings
+from app.core.security import UnsafeEndpointURL, validate_endpoint_url
 from app.models.account import Account
 from app.models.endpoint import Endpoint
 from app.repositories.endpoint import EndpointRepository
 from app.schemas.endpoint import EndpointCreate, EndpointUpdate
-from app.core.exceptions import ConflictException, FieldNotFoundException
+from app.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    FieldNotFoundException,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +23,11 @@ class EndpointService:
         self, data: EndpointCreate, account: Account
     ) -> dict:
         url_str = str(data.url)
+
+        try:
+            validate_endpoint_url(url_str, allow_local=settings.ALLOW_LOCAL_ENDPOINTS)
+        except UnsafeEndpointURL as exc:
+            raise BadRequestException(str(exc))
 
         existing = await self.repo.get_active_by_url(url_str, account.id)
         if existing:
@@ -61,12 +72,15 @@ class EndpointService:
 
         to_update = data.model_dump(exclude_unset=True)
 
-        # Compute the URL and active state the endpoint will have AFTER this
-        # patch, so we catch both "changed URL to one already in use" and
-        # "reactivated a deactivated endpoint whose URL is already taken".
         target_url = endpoint.url
         if "url" in to_update and to_update["url"] is not None:
             target_url = str(to_update["url"])
+            try:
+                validate_endpoint_url(
+                    target_url, allow_local=settings.ALLOW_LOCAL_ENDPOINTS
+                )
+            except UnsafeEndpointURL as exc:
+                raise BadRequestException(str(exc))
 
         target_is_active = to_update.get("is_active", endpoint.is_active)
 

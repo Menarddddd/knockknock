@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 import httpx
 
 from app.core.celery import TASK_PROCESS_DELIVERY, celery_app
+from app.core.security import UnsafeEndpointURL, validate_endpoint_url
+from app.core.settings import settings
 from app.tasks.db import CelerySessionLocal
 from app.models.delivery import DeliveryStatus
 from app.repositories.delivery import DeliveryRepository
@@ -54,8 +56,7 @@ async def _process_delivery(delivery_id: int):
         endpoint = await endpoint_repo.get_by_id(delivery.endpoint_id)
         event = await event_repo.get_by_id(delivery.event_id)
 
-        # Missing rows are permanent, not transient. Retrying 6 times over
-        # 5 minutes cannot fix a deleted endpoint. Mark terminal now.
+        # Permanent failures: retrying cannot fix a deleted row.
         if not endpoint or not event:
             delivery.status = DeliveryStatus.FAILED
             delivery.error_message = "Endpoint or event missing"
@@ -71,6 +72,20 @@ async def _process_delivery(delivery_id: int):
                 f"Endpoint {endpoint.id} is inactive, "
                 f"marking delivery {delivery_id} failed"
             )
+            return
+
+        # SSRF guard, send time. A hostname that resolved to a public address
+        # at registration can resolve to a private one now. Blocked URLs are
+        # terminal: retrying cannot make the address safe.
+        try:
+            validate_endpoint_url(
+                endpoint.url, allow_local=settings.ALLOW_LOCAL_ENDPOINTS
+            )
+        except UnsafeEndpointURL as exc:
+            delivery.status = DeliveryStatus.FAILED
+            delivery.error_message = str(exc)[:500]
+            await delivery_repo.update_delivery(delivery)
+            logger.error(f"Delivery {delivery_id} blocked by SSRF guard: {exc}")
             return
 
         timestamp = str(int(time.time()))
