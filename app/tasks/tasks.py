@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from app.core.celery import celery_app
+from app.core.celery import TASK_PROCESS_DELIVERY, celery_app
 from app.tasks.db import CelerySessionLocal
 from app.models.delivery import DeliveryStatus
 from app.repositories.delivery import DeliveryRepository
@@ -18,7 +18,7 @@ from app.repositories.event import EventRepository
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(bind=True, max_retries=5)
+@celery_app.task(bind=True, max_retries=5, name=TASK_PROCESS_DELIVERY)
 def process_webhook_delivery(self, delivery_id: int):
     try:
         asyncio.run(_process_delivery(delivery_id))
@@ -54,14 +54,22 @@ async def _process_delivery(delivery_id: int):
         endpoint = await endpoint_repo.get_by_id(delivery.endpoint_id)
         event = await event_repo.get_by_id(delivery.event_id)
 
+        # Missing rows are permanent, not transient. Retrying 6 times over
+        # 5 minutes cannot fix a deleted endpoint. Mark terminal now.
         if not endpoint or not event:
-            raise Exception("Endpoint or event missing")
+            delivery.status = DeliveryStatus.FAILED
+            delivery.error_message = "Endpoint or event missing"
+            await delivery_repo.update_delivery(delivery)
+            logger.error(f"Delivery {delivery_id} failed: endpoint or event missing")
+            return
+
         if not endpoint.is_active:
             delivery.status = DeliveryStatus.FAILED
             delivery.error_message = "Endpoint deactivated before delivery"
             await delivery_repo.update_delivery(delivery)
             logger.info(
-                f"Endpoint {endpoint.id} is inactive, marking delivery {delivery_id} failed"
+                f"Endpoint {endpoint.id} is inactive, "
+                f"marking delivery {delivery_id} failed"
             )
             return
 
@@ -103,15 +111,16 @@ async def _process_delivery(delivery_id: int):
                     f"Delivery {delivery_id} succeeded ({response.status_code})"
                 )
                 return
-            else:
-                delivery.status = DeliveryStatus.RETRYING
-                delivery.error_message = response.text[:500]
-                await delivery_repo.update_delivery(delivery)
-                raise Exception(f"Webhook returned {response.status_code}")
+
+            delivery.status = DeliveryStatus.RETRYING
+            delivery.error_message = response.text[:500]
+            await delivery_repo.update_delivery(delivery)
+            raise Exception(f"Webhook returned {response.status_code}")
 
         except httpx.RequestError as exc:
             delivery.status = DeliveryStatus.RETRYING
             delivery.error_message = str(exc)[:500]
+            delivery.response_status_code = None  # no response was received
             await delivery_repo.update_delivery(delivery)
             raise exc
 

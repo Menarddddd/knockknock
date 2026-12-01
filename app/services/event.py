@@ -1,5 +1,5 @@
 import logging
-from app.tasks.tasks import process_webhook_delivery
+
 from app.models.account import Account
 from app.models.event import Event
 from app.models.delivery import Delivery, DeliveryStatus
@@ -7,6 +7,7 @@ from app.repositories.delivery import DeliveryRepository
 from app.repositories.event import EventRepository
 from app.repositories.endpoint import EndpointRepository
 from app.schemas.event import EventCreate
+from app.core.celery import TASK_PROCESS_DELIVERY, celery_app
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,10 @@ class EventService:
         self.delivery_repo = delivery_repo
 
     async def create_event_service(self, data: EventCreate, account: Account) -> dict:
+        # Imported here (not at module top) to avoid a circular import:
+        # tasks.py -> core.dependency -> services.event -> tasks.py
+        from app.tasks.tasks import process_webhook_delivery
+
         new_event = Event(
             account_id=account.id, event_type=data.event_type, payload=data.payload
         )
@@ -45,23 +50,40 @@ class EventService:
                 )
                 deliveries_to_create.append(delivery)
 
+        enqueued = 0
+        failed_ids: list[int] = []
+
         if deliveries_to_create:
             await self.delivery_repo.create_many(deliveries_to_create)
             await self.delivery_repo.commit()
 
             for delivery in deliveries_to_create:
-                process_webhook_delivery.delay(delivery.id)  # type: ignore
+                try:
+                    celery_app.send_task(TASK_PROCESS_DELIVERY, args=[delivery.id])
+                    enqueued += 1
+                except Exception as exc:
+                    failed_ids.append(delivery.id)
+                    logger.error(f"Failed to enqueue delivery {delivery.id}: {exc}")
 
-        noun = "deliveries" if len(deliveries_to_create) > 1 else "delivery"
+            if failed_ids:
+                await self.delivery_repo.mark_enqueue_failed(
+                    failed_ids,
+                    "Broker unavailable — task was never enqueued",
+                )
 
-        logger.info(
-            f"Event {new_event.id} created. Queued {len(deliveries_to_create)} {noun}."
-        )
+        noun = "deliveries" if len(deliveries_to_create) != 1 else "delivery"
 
-        return {
-            "event_id": new_event.id,
-            "message": f"Event accepted. {len(deliveries_to_create)} {noun} queued.",
-        }
+        if failed_ids:
+            message = (
+                f"Event accepted. {enqueued} queued, "
+                f"{len(failed_ids)} failed to enqueue."
+            )
+        else:
+            message = f"Event accepted. {enqueued} {noun} queued."
+
+        logger.info(f"Event {new_event.id} created. {message}")
+
+        return {"event_id": new_event.id, "message": message}
 
     async def get_events_service(self, account: Account) -> list[Event]:
         return await self.event_repo.get_all_by_account(account.id)

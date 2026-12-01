@@ -43,7 +43,7 @@ async def update_account(
     return await service.update_account_service(data, account)
 
 
-@router.post(
+@router.get(
     "/me/rotate-key",
     response_model=AccountAPIKeyResponse,
     status_code=status.HTTP_200_OK,

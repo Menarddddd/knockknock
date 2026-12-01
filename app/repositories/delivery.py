@@ -1,7 +1,15 @@
-from sqlalchemy import select, update
+from datetime import timedelta
+
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.delivery import Delivery, DeliveryStatus
 from app.models.event import Event
+
+# A delivery stuck in PENDING with attempt_count == 0 and older than this
+# was never picked up by a worker (broker was down at enqueue time, or the
+# process died between commit and .delay). Safe to force-retry.
+STALE_AFTER = timedelta(minutes=5)
 
 
 class DeliveryRepository:
@@ -73,14 +81,46 @@ class DeliveryRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
+    async def mark_enqueue_failed(self, ids: list[int], message: str) -> None:
+        """Flip PENDING -> FAILED for deliveries whose enqueue raised.
+        Restricted to still-PENDING rows so it can't stomp a worker that
+        already picked the delivery up."""
+        if not ids:
+            return
+        stmt = (
+            update(Delivery)
+            .where(
+                Delivery.id.in_(ids),
+                Delivery.status == DeliveryStatus.PENDING,
+            )
+            .values(
+                status=DeliveryStatus.FAILED,
+                error_message=message[:500],
+            )
+            .execution_options(synchronize_session=False)
+        )
+        await self.db.execute(stmt)
+        await self.db.commit()
+
     async def reset_for_retry(self, delivery_id: int, account_id: int) -> bool:
+        """Atomically flip FAILED (or stale PENDING) -> PENDING.
+        Returns False if the row was not in a retryable state.
+        RETURNING is required: an UPDATE without it yields no rows, so
+        scalar_one_or_none() would always be None."""
         stmt = (
             update(Delivery)
             .where(
                 Delivery.id == delivery_id,
-                Delivery.status == DeliveryStatus.FAILED,
                 Delivery.event_id.in_(
                     select(Event.id).where(Event.account_id == account_id)
+                ),
+                or_(
+                    Delivery.status == DeliveryStatus.FAILED,
+                    and_(
+                        Delivery.status == DeliveryStatus.PENDING,
+                        Delivery.attempt_count == 0,
+                        Delivery.created_at < func.now() - STALE_AFTER,
+                    ),
                 ),
             )
             .values(
@@ -90,6 +130,7 @@ class DeliveryRepository:
                 error_message=None,
                 last_attempt_at=None,
             )
+            .returning(Delivery.id)
             .execution_options(synchronize_session=False)
         )
         result = await self.db.execute(stmt)
