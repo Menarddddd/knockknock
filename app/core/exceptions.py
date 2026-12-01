@@ -42,6 +42,13 @@ class CredentialsException(AppException):
         super().__init__(message)
 
 
+class ServiceUnavailableException(AppException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
+    def __init__(self, message: str = "Service unavailable"):
+        super().__init__(message)
+
+
 class BadRequestException(AppException):
     status_code = status.HTTP_400_BAD_REQUEST
 
