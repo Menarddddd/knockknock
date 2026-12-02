@@ -4,7 +4,6 @@ from app.core.settings import settings
 celery_app = Celery(
     "webhook_worker",
     broker=settings.REDIS_URL,
-    backend=settings.REDIS_URL,
     include=["app.tasks.tasks"],
 )
 
