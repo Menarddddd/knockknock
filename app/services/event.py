@@ -24,10 +24,6 @@ class EventService:
         self.delivery_repo = delivery_repo
 
     async def create_event_service(self, data: EventCreate, account: Account) -> dict:
-        # Imported here (not at module top) to avoid a circular import:
-        # tasks.py -> core.dependency -> services.event -> tasks.py
-        from app.tasks.tasks import process_webhook_delivery
-
         new_event = Event(
             account_id=account.id, event_type=data.event_type, payload=data.payload
         )
