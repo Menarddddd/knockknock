@@ -4,6 +4,13 @@ A webhook delivery service. A client posts an event; the service fans it out to 
 
 FastAPI · PostgreSQL · Redis · Celery · Docker
 
+## Live demo
+
+API docs: https://knockknock-menard.fly.dev/docs
+
+Worker is stopped to keep costs down, so deliveries queue but do not send.<br>
+Message me to see one end to end, or run `docker compose up` locally.
+
 ## Quick start
 
 ```bash
